@@ -7,6 +7,7 @@ namespace K2Bridge.Visitors;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using K2Bridge.Models.Request.Queries;
 using K2Bridge.Models.Request.Queries.LuceneNet;
@@ -26,6 +27,9 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
     /// </summary>
     private static readonly List<string> SpecialStrings =
         new() { " ", "AND", "OR", "NOT", "\"", ":", "(", ")", "[", "]", "{", "}", "*", "&&", "+", "-", "|", "?", "\\", "^", "~" };
+
+    private static readonly Regex NumericComparisonPattern =
+        new(@"^\s*(>=|<=|>|<)\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
 
     /// <inheritdoc/>
     public void Visit(QueryStringClause queryStringClause)
@@ -56,6 +60,11 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                     }
                     else
                     {
+                        if (!IsMatchWithTimeout(NumericComparisonPattern, queryStringClause.Phrase))
+                        {
+                            throw new IllegalClauseException($"Invalid numeric expression '{queryStringClause.Phrase}'.");
+                        }
+
                         queryStringClause.KustoQL = $"{parsedFieldName} {queryStringClause.Phrase}";
                     }
                 }

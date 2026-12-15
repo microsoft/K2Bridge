@@ -38,7 +38,7 @@ public class DateMathParser
         }
         else
         {
-            kexpr = $"make_datetime('{anchor}')";
+            kexpr = $"make_datetime('{anchor.EscapeKustoSingleQuotedString()}')";
         }
 
         // Date operation, e.g. -1M, +3d, etc.

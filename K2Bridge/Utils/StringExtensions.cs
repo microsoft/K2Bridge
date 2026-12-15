@@ -18,7 +18,23 @@ public static class StringExtensions
         return str.Replace(@"\", @"\\", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static string QuoteKustoTable(this string table) => $"['{table}']";
+    public static string QuoteKustoTable(this string table) => $"['{table.EscapeKustoSingleQuotedString()}']";
+
+    /// <summary>
+    /// Escapes a value so it can be safely embedded in a single-quoted Kusto string literal or bracketed identifier.
+    /// </summary>
+    /// <param name="str">The value to escape.</param>
+    /// <returns>The escaped value.</returns>
+    public static string EscapeKustoSingleQuotedString(this string str) =>
+        str?.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("'", @"\'", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Escapes a value so it can be safely embedded in a double-quoted Kusto string literal.
+    /// </summary>
+    /// <param name="str">The value to escape.</param>
+    /// <returns>The escaped value.</returns>
+    public static string EscapeKustoDoubleQuotedString(this string str) =>
+        str?.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("\"", @"\""", StringComparison.Ordinal);
 
     public static string EscapeSlashesAndQuotes(this string str)
     {

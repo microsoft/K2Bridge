@@ -16,6 +16,22 @@ using NUnit.Framework;
 [TestFixture]
 public class ElasticSearchDSLVisitorTests
 {
+    [TestCase(
+        "my\"db:my'index",
+        ExpectedResult = "let _data = database(\"my\\\"db\").['my\\'index'] ;\n(_data | count | as hitsTotal);\n(_data | limit 0 | as hits)")]
+    public string Visit_WithQuotesInIndexName_EscapesDatabaseAndTable(string indexName)
+    {
+        var dsl = new ElasticSearchDSL
+        {
+            Query = new Query { Bool = new BoolQuery() },
+            IndexName = indexName,
+        };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockSchemaRetriever());
+        visitor.Visit(dsl);
+        return dsl.KustoQL;
+    }
+
     [TestCase("dayOfWeek", ExpectedResult = "let _data = database(\"\").['myindex'] | where (['dayOfWeek'] == 1);\n(_data | count | as hitsTotal);\n(_data | limit 0 | as hits)")]
     [TestCase("dayOfWeek.a.b", ExpectedResult = "let _data = database(\"\").['myindex'] | where (['dayOfWeek'].['a'].['b'] == 1);\n(_data | count | as hitsTotal);\n(_data | limit 0 | as hits)")]
     public string Visit_WithNumericFieldType_GeneratesQueryWithEqual(string fieldName)

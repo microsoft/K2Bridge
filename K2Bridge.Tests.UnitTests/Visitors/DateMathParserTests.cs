@@ -29,6 +29,7 @@ public class DateMathParserTests
     [TestCase("2018-01-01T14:42:30||-1H", ExpectedResult = "datetime_add('hour', -1, make_datetime('2018-01-01T14:42:30'))")]
     [TestCase("2018-01-01T14:42:30||+012m", ExpectedResult = "datetime_add('minute', 12, make_datetime('2018-01-01T14:42:30'))")]
     [TestCase("2018-01-01T14:42:30||-015s", ExpectedResult = "datetime_add('second', -15, make_datetime('2018-01-01T14:42:30'))")]
+    [TestCase("2018-01-01') | union X | where ('", ExpectedResult = "make_datetime('2018-01-01\\') | union X | where (\\'')")]
     [TestCase("now", ExpectedResult = "now()")]
     [TestCase("now+1y", ExpectedResult = "datetime_add('year', 1, now())")]
     [TestCase("now+12M", ExpectedResult = "datetime_add('month', 12, now())")]

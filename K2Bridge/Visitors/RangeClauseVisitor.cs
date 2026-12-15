@@ -6,6 +6,7 @@ namespace K2Bridge.Visitors;
 
 using System;
 using K2Bridge.Models.Request.Queries;
+using K2Bridge.Utils;
 
 /// <content>
 /// A visitor for the <see cref="RangeClause"/> element.
@@ -22,7 +23,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         {
             // format used by Kibana 6
             case "epoch_millis":
-                FillKqlQuery(rangeClause, s => $"unixtime_milliseconds_todatetime({s})");
+                FillKqlQuery(rangeClause, s => $"unixtime_milliseconds_todatetime({EnsureNumericLiteral(s)})");
                 break;
 
             // format used by Kibana 7
@@ -36,14 +37,14 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                 switch (t)
                 {
                     case ClauseFieldType.Numeric:
-                        FillKqlQuery(rangeClause);
+                        FillKqlQuery(rangeClause, EnsureNumericLiteral);
                         break;
                     case ClauseFieldType.Date:
                         FillKqlQuery(rangeClause, s => $"{KustoQLOperators.ToDateTime}(\"{DateTime.Parse(s):o}\")");
                         break;
                     case ClauseFieldType.Text:
                         // We replaced the field with 0 to correctly compare it to the strcmp
-                        FillKqlQuery(rangeClause, s => $"{KustoQLOperators.StrCmp}('{s}', {KustoQLOperators.ToStringOperator}({EncodeKustoField(rangeClause.FieldName)}))", "0");
+                        FillKqlQuery(rangeClause, s => $"{KustoQLOperators.StrCmp}('{s.EscapeKustoSingleQuotedString()}', {KustoQLOperators.ToStringOperator}({EncodeKustoField(rangeClause.FieldName)}))", "0");
                         break;
                     case ClauseFieldType.Unknown:
                         throw new IllegalClauseException($"Field name {rangeClause.FieldName} has an unknown type.");

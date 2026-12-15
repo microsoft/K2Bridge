@@ -5,6 +5,7 @@
 namespace K2Bridge.Tests.UnitTests.Visitors;
 
 using K2Bridge.Models.Request.Queries;
+using K2Bridge.Visitors;
 using Lucene.Net.QueryParsers;
 using NUnit.Framework;
 
@@ -116,6 +117,26 @@ public class QueryStringClauseVisitorTests
         var queryClause = CreateQueryStringClause("\"\"", false);
 
         return VisitQuery(queryClause);
+    }
+
+    [TestCase(">=5", ExpectedResult = "['count'] >=5")]
+    [TestCase("< -1.5", ExpectedResult = "['count'] < -1.5")]
+    public string Visit_WithNumericComparisonTerm_ReturnsComparison(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Term, ParsedFieldName = "count" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
+    }
+
+    [TestCase("> 1 or true")]
+    [TestCase(">1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111x")]
+    public void Visit_WithInvalidNumericTerm_ThrowsException(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Term, ParsedFieldName = "count" };
+
+        Assert.Throws<IllegalClauseException>(() => visitor.Visit(queryClause));
     }
 
     private static string VisitQuery(QueryStringClause queryStringClause)

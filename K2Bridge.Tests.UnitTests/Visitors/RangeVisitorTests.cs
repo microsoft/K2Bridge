@@ -72,6 +72,43 @@ public class RangeVisitorTests
         Assert.Throws(typeof(IllegalClauseException), () => VisitRangeClause(rangeClause));
     }
 
+    [Test]
+    public void Visit_WithNonNumericEpochInput_ThrowsException()
+    {
+        var rangeClause = CreateRangeClause("myField", "0) or (1", null, "5", null, "epoch_millis");
+
+        Assert.Throws(typeof(IllegalClauseException), () => VisitRangeClause(rangeClause));
+    }
+
+    [Test]
+    public void Visit_WithNonNumericValueOnNumericField_ThrowsException()
+    {
+        var rangeClause = CreateRangeClause("myField", "3 or true", null, null, "5", "other");
+
+        Assert.Throws(typeof(IllegalClauseException), () => VisitRangeClause(rangeClause, type: "integer"));
+    }
+
+    [Test]
+    public void Visit_WithLongMalformedNumericValue_ThrowsQuickly()
+    {
+        var malformed = new string('1', 50000) + "." + new string('1', 50000) + "x";
+        var rangeClause = CreateRangeClause("myField", malformed, null, null, "5", "other");
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Throws(typeof(IllegalClauseException), () => VisitRangeClause(rangeClause, type: "integer"));
+        Assert.Less(stopwatch.ElapsedMilliseconds, 1000);
+    }
+
+    [TestCase(
+        ExpectedResult = "0 >= strcmp('a\\'b', tostring(['myField'])) and 0 < strcmp('c', tostring(['myField']))",
+        TestName = "Visit_WithQuoteInTextInput_EscapesValue")]
+    public string TestTextRangeVisitorEscapesValue()
+    {
+        var rangeClause = CreateRangeClause("myField", "a'b", null, null, "c", "other");
+
+        return VisitRangeClause(rangeClause);
+    }
+
     private static string VisitRangeClause(RangeClause clause, string fieldName = "myField", string type = "string")
     {
         var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor(fieldName, type);

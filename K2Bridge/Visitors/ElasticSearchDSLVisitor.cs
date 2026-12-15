@@ -7,6 +7,7 @@ namespace K2Bridge.Visitors;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using K2Bridge.KustoDAL;
 using K2Bridge.Models.Request;
 using K2Bridge.Models.Request.Aggregations.Metric;
@@ -17,6 +18,10 @@ using K2Bridge.Utils;
 /// </summary>
 internal partial class ElasticSearchDSLVisitor : IVisitor
 {
+    // Unambiguous pattern (fraction is an optional group) plus a match timeout, since net6.0 lacks RegexOptions.NonBacktracking.
+    private static readonly Regex NumericLiteralPattern =
+        new(@"^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
+
     private readonly string defaultDatabaseName;
     private readonly ISchemaRetrieverFactory schemaRetrieverFactory;
 
@@ -54,7 +59,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
         if (elasticSearchDSL.Query.Bool != null)
         {
-            queryStringBuilder.Append($"{KustoQLOperators.Let} {KustoTableNames.Data} = database(\"{databaseName}\").{tableName.QuoteKustoTable()} {translatedQueryExpression};");
+            queryStringBuilder.Append($"{KustoQLOperators.Let} {KustoTableNames.Data} = database(\"{databaseName.EscapeKustoDoubleQuotedString()}\").{tableName.QuoteKustoTable()} {translatedQueryExpression};");
 
             // Aggregations
             if (elasticSearchDSL.Aggregations?.Count > 0)
@@ -101,13 +106,35 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         else
         {
             // ViewSingleDocument query
-            queryStringBuilder.Append($"database(\"{databaseName}\").{tableName.QuoteKustoTable()} {translatedQueryExpression} | as {KustoTableNames.Hits};");
+            queryStringBuilder.Append($"database(\"{databaseName.EscapeKustoDoubleQuotedString()}\").{tableName.QuoteKustoTable()} {translatedQueryExpression} | as {KustoTableNames.Hits};");
         }
 
         elasticSearchDSL.KustoQL = queryStringBuilder.ToString();
     }
 
-    private static string QuoteKustoField(string field) => field == null ? null : string.Join(".", field.Split(".").Select(s => $"['{s}']"));
+    private static string EnsureSortOrder(string order) =>
+        string.IsNullOrEmpty(order) || order.Equals("asc", System.StringComparison.OrdinalIgnoreCase) || order.Equals("desc", System.StringComparison.OrdinalIgnoreCase)
+            ? order
+            : throw new IllegalClauseException($"Invalid sort order '{order}'.");
+
+    private static string EnsureNumericLiteral(string value) =>
+        value != null && IsMatchWithTimeout(NumericLiteralPattern, value)
+            ? value
+            : throw new IllegalClauseException($"Invalid numeric value '{value}'.");
+
+    private static bool IsMatchWithTimeout(Regex pattern, string value)
+    {
+        try
+        {
+            return pattern.IsMatch(value);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private static string QuoteKustoField(string field) => field == null ? null : string.Join(".", field.Split(".").Select(s => $"['{s.EscapeKustoSingleQuotedString()}']"));
 
     private static bool IsFieldDynamic(string field) => field?.Contains('.') ?? false;
 

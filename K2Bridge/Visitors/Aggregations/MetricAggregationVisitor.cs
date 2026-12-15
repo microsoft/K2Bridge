@@ -156,7 +156,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
         // top 2 by timestamp asc
         var sort = topHitsAggregation.Sort.First();
-        var topHitsExpression = $"{KustoQLOperators.Top} {topHitsAggregation.Size} by {EncodeKustoField(sort.FieldName, true)} {sort.Order}";
+        var topHitsExpression = $"{KustoQLOperators.Top} {topHitsAggregation.Size} by {EncodeKustoField(sort.FieldName, true)} {EnsureSortOrder(sort.Order)}";
 
         // ['4']=pack('field', AvgTicketPrice, 'order', timestamp)
         var data = new Dictionary<string, string>
