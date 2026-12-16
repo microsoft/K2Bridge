@@ -85,7 +85,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                 // to be consistent with the way ES works
                 // for example consider the following queries:
                 // TelA* => TelA[.\S]*
-                var phrase = SingleCharPattern.Replace(queryStringClause.Phrase.EscapeSlashesAndQuotes(), @"(.)");
+                var phrase = SingleCharPattern.Replace(queryStringClause.Phrase.EscapeKustoDoubleQuotedString(), @"(.)");
                 phrase = MultiCharPattern.Replace(phrase, @"(.)*");
 
                 queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.MatchRegex} \"{phrase}\"";

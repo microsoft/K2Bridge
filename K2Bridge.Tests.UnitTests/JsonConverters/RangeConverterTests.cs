@@ -133,6 +133,17 @@ public class RangeConverterTests
             new TestCaseData(QueryTimestampRangeSingleNoPair, ExpectedValidQueryTimestampRangeSingleNoPair).SetName("JsonDeserializeObject_WithQueryTimestampRangeNoPair_DeserializedCorrectly"),
         };
 
+    [TestCase(@"{""myField"": {""gte"": "".5"", ""lt"": ""5""}}", "integer", ExpectedResult = "['myField'] >= 0.5 and ['myField'] < 5")]
+    [TestCase(@"{""myField"": {""gte"": ""a\nb"", ""lt"": ""c""}}", "string", ExpectedResult = "0 >= strcmp('a\\nb', tostring(['myField'])) and 0 < strcmp('c', tostring(['myField']))")]
+    public string JsonDeserializeObject_WithStringBounds_TranslatesToKql(string json, string fieldType)
+    {
+        var rangeClause = Newtonsoft.Json.JsonConvert.DeserializeObject<RangeClause>(json);
+
+        var visitor = K2Bridge.Tests.UnitTests.Visitors.VisitorTestsUtils.CreateAndVisitRootVisitor("myField", fieldType);
+        visitor.Visit(rangeClause);
+        return rangeClause.KustoQL;
+    }
+
     [TestCaseSource(nameof(RangeTestCases))]
     public void TestRangeQueryStringQueries(string queryString, object expected)
     {

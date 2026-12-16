@@ -159,11 +159,22 @@ public class QueryStringClauseVisitorTests
     [TestCase(null, ExpectedResult = "* has \"a\\r\\nb\"")]
     [TestCase("Term", ExpectedResult = "['text'] has \"a\\r\\nb\"")]
     [TestCase("Phrase", ExpectedResult = "['text'] contains \"a\\r\\nb\"")]
+    [TestCase("Wildcard", ExpectedResult = "['text'] matches regex \"a\\r\\nb\"")]
     [TestCase("Prefix", ExpectedResult = "['text'] hasprefix \"a\\r\\nb\"")]
     public string Visit_WithLineBreakInText_EscapesLineBreaks(string parsedType)
     {
         var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("text", "string");
         var queryClause = new QueryStringClause { Phrase = "a\r\nb", ParsedType = parsedType == null ? null : System.Enum.Parse<QueryStringClause.Subtype>(parsedType), ParsedFieldName = "text" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
+    }
+
+    [TestCase("a\\*b?c*", ExpectedResult = "['text'] matches regex \"a\\\\*b(.)c(.)*\"")]
+    [TestCase("a\"b*", ExpectedResult = "['text'] matches regex \"a\\\"b(.)*\"")]
+    public string Visit_WithWildcardEscapes_KeepsRegexEscaping(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("text", "string");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Wildcard, ParsedFieldName = "text" };
         visitor.Visit(queryClause);
         return queryClause.KustoQL;
     }
