@@ -123,6 +123,7 @@ public class QueryStringClauseVisitorTests
     [TestCase("< -1.5", ExpectedResult = "['count'] < -1.5")]
     [TestCase("> .5", ExpectedResult = "['count'] > 0.5")]
     [TestCase(">=-.5e1", ExpectedResult = "['count'] >=-0.5e1")]
+    [TestCase(">   .5", ExpectedResult = "['count'] >   0.5")]
     public string Visit_WithNumericComparisonTerm_ReturnsComparison(string phrase)
     {
         var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");

@@ -23,8 +23,9 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         new(@"^\s*[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
 
     // Kusto rejects a leading-dot literal such as .5, so a zero is inserted before the dot.
+    // The second whitespace run sits inside the operator group so the two runs can't overlap and backtrack.
     private static readonly Regex LeadingDotPattern =
-        new(@"^(\s*(>=|<=|>|<)?\s*[+-]?)\.", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
+        new(@"^(\s*(?:(>=|<=|>|<)\s*)?[+-]?)\.", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
 
     private readonly string defaultDatabaseName;
     private readonly ISchemaRetrieverFactory schemaRetrieverFactory;

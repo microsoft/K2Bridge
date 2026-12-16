@@ -144,6 +144,22 @@ public class RangeConverterTests
         return rangeClause.KustoQL;
     }
 
+    [Test]
+    public void JsonDeserializeObject_WithHeavilyPaddedNumericBound_TranslatesQuickly()
+    {
+        var padding = new string(' ', 30000);
+        var json = $"{{\"myField\": {{\"gte\": \"{padding}1.5\", \"lt\": \"{padding}.5\"}}}}";
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var rangeClause = Newtonsoft.Json.JsonConvert.DeserializeObject<RangeClause>(json);
+        var visitor = K2Bridge.Tests.UnitTests.Visitors.VisitorTestsUtils.CreateAndVisitRootVisitor("myField", "integer");
+        visitor.Visit(rangeClause);
+        stopwatch.Stop();
+
+        Assert.AreEqual($"['myField'] >= {padding}1.5 and ['myField'] < {padding}0.5", rangeClause.KustoQL);
+        Assert.Less(stopwatch.ElapsedMilliseconds, 1000);
+    }
+
     [TestCaseSource(nameof(RangeTestCases))]
     public void TestRangeQueryStringQueries(string queryString, object expected)
     {
