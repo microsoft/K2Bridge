@@ -22,6 +22,10 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
     private static readonly Regex NumericLiteralPattern =
         new(@"^\s*[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
 
+    // Kusto rejects a leading-dot literal such as .5, so a zero is inserted before the dot.
+    private static readonly Regex LeadingDotPattern =
+        new(@"^(\s*(>=|<=|>|<)?\s*[+-]?)\.", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
+
     private readonly string defaultDatabaseName;
     private readonly ISchemaRetrieverFactory schemaRetrieverFactory;
 
@@ -121,8 +125,11 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
     private static string EnsureNumericLiteral(string value) =>
         value != null && IsMatchWithTimeout(NumericLiteralPattern, value)
-            ? value
+            ? NormalizeLeadingDot(value)
             : throw new IllegalClauseException("Invalid numeric value.");
+
+    private static string NormalizeLeadingDot(string validatedNumeric) =>
+        LeadingDotPattern.Replace(validatedNumeric, "${1}0.", 1);
 
     private static bool IsMatchWithTimeout(Regex pattern, string value)
     {

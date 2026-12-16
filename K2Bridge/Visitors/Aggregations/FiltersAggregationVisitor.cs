@@ -33,7 +33,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
         foreach (var (key, value) in filtersAggregation.Filters)
         {
-            filterNames.Add($"'{key.EscapeSlashesAndQuotes()}'");
+            filterNames.Add($"'{key.EscapeKustoSingleQuotedString()}'");
 
             value.BoolQuery.Accept(this);
             filterExpressions.Add(value.BoolQuery.KustoQL);

@@ -127,6 +127,25 @@ public class RangeVisitorTests
         Assert.Throws(typeof(IllegalClauseException), () => VisitRangeClause(rangeClause, type: "integer"));
     }
 
+    [TestCase(
+        ExpectedResult = "['myField'] >= 0.5 and ['myField'] < -0.5",
+        TestName = "Visit_WithLeadingDotNumericInput_NormalizesValue")]
+    public string TestLeadingDotNumericRangeVisitor()
+    {
+        var rangeClause = CreateRangeClause("myField", ".5", null, null, "-.5", "other");
+
+        return VisitRangeClause(rangeClause, type: "integer");
+    }
+
+    [Test]
+    public void Visit_WithUnknownFieldType_ThrowsWithoutFieldName()
+    {
+        var rangeClause = CreateRangeClause("secretField", "a", null, null, "b", "other");
+
+        var exception = Assert.Throws<IllegalClauseException>(() => VisitRangeClause(rangeClause));
+        StringAssert.DoesNotContain("secretField", exception.Message);
+    }
+
     private static string VisitRangeClause(RangeClause clause, string fieldName = "myField", string type = "string")
     {
         var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor(fieldName, type);

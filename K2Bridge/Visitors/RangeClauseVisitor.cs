@@ -47,7 +47,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                         FillKqlQuery(rangeClause, s => $"{KustoQLOperators.StrCmp}('{s.EscapeKustoSingleQuotedString()}', {KustoQLOperators.ToStringOperator}({EncodeKustoField(rangeClause.FieldName)}))", "0");
                         break;
                     case ClauseFieldType.Unknown:
-                        throw new IllegalClauseException($"Field name {rangeClause.FieldName} has an unknown type.");
+                        throw new IllegalClauseException("Range field has an unknown type.");
                     default:
                         throw new IllegalClauseException();
                 }

@@ -30,7 +30,7 @@ internal class TermsOrderConverter : ReadOnlyJsonConverter
         if (property != null)
         {
             obj.SortField = property.Name;
-            obj.SortOrder = property.Value.ToString();
+            obj.SortOrder = property.Value.Type == JTokenType.Null ? null : property.Value.ToString();
         }
 
         return obj;

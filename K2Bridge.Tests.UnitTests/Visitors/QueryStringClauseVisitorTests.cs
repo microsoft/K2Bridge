@@ -121,6 +121,8 @@ public class QueryStringClauseVisitorTests
 
     [TestCase(">=5", ExpectedResult = "['count'] >=5")]
     [TestCase("< -1.5", ExpectedResult = "['count'] < -1.5")]
+    [TestCase("> .5", ExpectedResult = "['count'] > 0.5")]
+    [TestCase(">=-.5e1", ExpectedResult = "['count'] >=-0.5e1")]
     public string Visit_WithNumericComparisonTerm_ReturnsComparison(string phrase)
     {
         var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
@@ -131,6 +133,8 @@ public class QueryStringClauseVisitorTests
 
     [TestCase("5", ExpectedResult = "['count'] == 5")]
     [TestCase("-1.5e3", ExpectedResult = "['count'] == -1.5e3")]
+    [TestCase(".5", ExpectedResult = "['count'] == 0.5")]
+    [TestCase("-.5", ExpectedResult = "['count'] == -0.5")]
     public string Visit_WithNumericEqualityTerm_ReturnsEquality(string phrase)
     {
         var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
@@ -150,6 +154,18 @@ public class QueryStringClauseVisitorTests
         var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Term, ParsedFieldName = "count" };
 
         Assert.Throws<IllegalClauseException>(() => visitor.Visit(queryClause));
+    }
+
+    [TestCase(null, ExpectedResult = "* has \"a\\r\\nb\"")]
+    [TestCase("Term", ExpectedResult = "['text'] has \"a\\r\\nb\"")]
+    [TestCase("Phrase", ExpectedResult = "['text'] contains \"a\\r\\nb\"")]
+    [TestCase("Prefix", ExpectedResult = "['text'] hasprefix \"a\\r\\nb\"")]
+    public string Visit_WithLineBreakInText_EscapesLineBreaks(string parsedType)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("text", "string");
+        var queryClause = new QueryStringClause { Phrase = "a\r\nb", ParsedType = parsedType == null ? null : System.Enum.Parse<QueryStringClause.Subtype>(parsedType), ParsedFieldName = "text" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
     }
 
     private static string VisitQuery(QueryStringClause queryStringClause)

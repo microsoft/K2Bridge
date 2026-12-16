@@ -84,6 +84,14 @@ public class MatchPhraseVisitorTests
         Assert.Throws(typeof(IllegalClauseException), () => VisitQuery(matchPhraseClause));
     }
 
+    [TestCase(ExpectedResult = "['MyField'] == \"a\\nb\\\"c\"")]
+    public string MatchPhraseVisit_WithLineBreakAndQuote_EscapesPhrase()
+    {
+        var matchPhraseClause = CreateMatchPhraseClause("MyField", "a\nb\"c");
+
+        return VisitQuery(matchPhraseClause);
+    }
+
     private static MatchPhraseClause CreateMatchPhraseClause(string fieldName, object phrase)
     {
         return new MatchPhraseClause

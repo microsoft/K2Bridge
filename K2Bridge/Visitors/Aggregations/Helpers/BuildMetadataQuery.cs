@@ -36,7 +36,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
             // Values
             foreach (var value in valueList)
             {
-                values.Add($"'{key}',{value}");
+                values.Add($"'{key.EscapeKustoSingleQuotedString()}',{value}");
             }
         }
 

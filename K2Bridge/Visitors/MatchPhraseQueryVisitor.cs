@@ -33,7 +33,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
             {
                 DateTime dt => $"{KustoQLOperators.ToDateTime}(\"{dt.ToUniversalTime():o}\")",
                 uint or int or short or ushort or long or ulong or float or double => matchPhraseClause.Phrase,
-                object => $"\"{matchPhraseClause.Phrase.ToString().EscapeSlashesAndQuotes()}\"",
+                object => $"\"{matchPhraseClause.Phrase.ToString().EscapeKustoDoubleQuotedString()}\"",
             };
 
             matchPhraseClause.KustoQL = $"{EncodeKustoField(matchPhraseClause.FieldName)} {KustoQLOperators.Equal} {parsedPhrase}";

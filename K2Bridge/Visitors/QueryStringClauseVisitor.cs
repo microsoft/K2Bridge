@@ -39,7 +39,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         if (queryStringClause.ParsedType == null)
         {
             queryStringClause.KustoQL = IsSimplePhrase(queryStringClause.Phrase)
-                ? $"* {KustoQLOperators.Has} \"{queryStringClause.Phrase}\""
+                ? $"* {KustoQLOperators.Has} \"{queryStringClause.Phrase.EscapeKustoDoubleQuotedString()}\""
                 : CreateKqlFromLucenePhrase(queryStringClause);
             return;
         }
@@ -56,7 +56,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                     // Check to see whether this Phrase contains just a numeric or >=, <=, > or > examples
                     if (IsMatchWithTimeout(NumericLiteralPattern, queryStringClause.Phrase))
                     {
-                        queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.Equal} {queryStringClause.Phrase}";
+                        queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.Equal} {NormalizeLeadingDot(queryStringClause.Phrase)}";
                     }
                     else
                     {
@@ -65,18 +65,18 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                             throw new IllegalClauseException("Invalid numeric comparison expression.");
                         }
 
-                        queryStringClause.KustoQL = $"{parsedFieldName} {queryStringClause.Phrase}";
+                        queryStringClause.KustoQL = $"{parsedFieldName} {NormalizeLeadingDot(queryStringClause.Phrase)}";
                     }
                 }
                 else
                 {
-                    queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.Has} \"{queryStringClause.Phrase.EscapeSlashesAndQuotes()}\"";
+                    queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.Has} \"{queryStringClause.Phrase.EscapeKustoDoubleQuotedString()}\"";
                 }
 
                 break;
 
             case QueryStringClause.Subtype.Phrase:
-                queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.Contains} \"{queryStringClause.Phrase.EscapeSlashesAndQuotes()}\"";
+                queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.Contains} \"{queryStringClause.Phrase.EscapeKustoDoubleQuotedString()}\"";
                 break;
 
             case QueryStringClause.Subtype.Wildcard:
@@ -91,7 +91,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                 queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.MatchRegex} \"{phrase}\"";
                 break;
             case QueryStringClause.Subtype.Prefix:
-                queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.HasPrefix} \"{queryStringClause.Phrase.EscapeSlashesAndQuotes()}\"";
+                queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.HasPrefix} \"{queryStringClause.Phrase.EscapeKustoDoubleQuotedString()}\"";
                 break;
             case QueryStringClause.Subtype.MatchAll:
                 queryStringClause.KustoQL = "true";

@@ -72,4 +72,24 @@ public class TopHitsAggregationVisitorTests
 
         return topHitsAggregation.KustoQL;
     }
+
+    [TestCase(ExpectedResult = "\nlet _tophits_1 = _extdata\n| join kind=inner _summarizablemetrics on ['3']\n| partition by ['3'] (top 1 by ['sortfieldA'] desc\n| project ['latest-hit']=pack('source_field','metricfieldA','source_value',['metricfieldA'],'sort_value',['sortfieldA'])\n| summarize ['latest-hit%tophits']=make_list(['latest-hit']));")]
+    public string TopHitsAggregationVisit_WithNonIdentifierKey_UsesSafeAlias()
+    {
+        var topHitsAggregation = new TopHitsAggregation()
+        {
+            DocValueFields = new List<DocValueField>() { new DocValueField() { Field = "metricfieldA" } },
+            Key = "latest-hit",
+            PartitionKey = "3",
+            Field = "metricfieldA",
+            Size = 1,
+            Sort = new List<SortClause>() { new SortClause() { FieldName = "sortfieldA", Order = "desc" } },
+        };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockTimestampSchemaRetriever());
+        VisitorTestsUtils.VisitRootDsl(visitor);
+        visitor.Visit(topHitsAggregation);
+
+        return topHitsAggregation.KustoQL;
+    }
 }

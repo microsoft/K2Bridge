@@ -576,6 +576,14 @@ public class AggregationContainerConverterTests
             new TestCaseData(NoAggAggregation, ExpectedNoAggAggregation).SetName("JsonDeserializeObject_WithNoAgg_DeserializedCorrectly"),
         };
 
+    [TestCase(@"{""field"": ""f"", ""order"": {""_key"": null}}", ExpectedResult = null)]
+    [TestCase(@"{""field"": ""f"", ""order"": {""_key"": """"}}", ExpectedResult = "")]
+    [TestCase(@"{""field"": ""f"", ""order"": {""_key"": ""asc""}}", ExpectedResult = "asc")]
+    public string TermsOrderConverter_ReadsSortOrder(string json)
+    {
+        return Newtonsoft.Json.JsonConvert.DeserializeObject<TermsAggregation>(json).Order.SortOrder;
+    }
+
     [TestCaseSource(nameof(AggregationTestCases))]
     public void TestAggregationConverter(string queryString, object expected)
     {
