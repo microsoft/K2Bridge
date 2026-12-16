@@ -780,6 +780,24 @@ public class KustoDataAccessTests
     }
 
     [Test]
+    public async Task ResolveIndex_WithQuoteInDefaultDatabase_EscapesFunctionPrefix()
+    {
+        var mockQueryExecutor = new Mock<IQueryExecutor>();
+        mockQueryExecutor.SetupGet(x => x.DefaultDatabaseName).Returns("my\"db");
+        var kusto = new KustoDataAccess(memoryCache, mockQueryExecutor.Object, It.IsAny<RequestContext>(), new Mock<ILogger<KustoDataAccess>>().Object);
+        await kusto.ResolveIndexAsync("testIndex");
+
+        mockQueryExecutor.Verify(exec => exec.ExecuteControlCommandAsync(
+            ".show functions"
+            + " | where Parameters == '()'"
+            + " | distinct Name"
+            + " | search Name: 'testIndex'"
+            + " | project strcat(\"my\\\"db\", \":\", Name)",
+            It.IsAny<RequestContext>(),
+            string.Empty));
+    }
+
+    [Test]
     public async Task ResolveIndex_ValidIndexAndValidFunction_ReturnBoth()
     {
         using IDataReader stubIndexReader1 = new DataReaderMock(

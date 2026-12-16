@@ -161,7 +161,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         // ['4']=pack('field', AvgTicketPrice, 'order', timestamp)
         var data = new Dictionary<string, string>
             {
-                { $"'{AggregationsConstants.SourceField}'", $"'{topHitsAggregation.Field}'" },
+                { $"'{AggregationsConstants.SourceField}'", $"'{topHitsAggregation.Field.EscapeKustoSingleQuotedString()}'" },
                 { $"'{AggregationsConstants.SourceValue}'", EncodeKustoField(topHitsAggregation.Field) },
                 { $"'{AggregationsConstants.SortValue}'", EncodeKustoField(sort.FieldName) },
             };

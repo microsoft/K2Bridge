@@ -126,7 +126,7 @@ internal class KustoDataAccess : IKustoDataAccess
 
             Logger.LogDebug("Listing functions matching '{@indexName}'", indexName);
             var defaultDb = Kusto.DefaultDatabaseName;
-            var readFunctionsCommand = $".show {KustoQLOperators.Functions} | {KustoQLOperators.Where} Parameters == '()' | {KustoQLOperators.Distinct} Name | {KustoQLOperators.Search} Name: '{tableName.EscapeKustoSingleQuotedString()}' | {KustoQLOperators.Project} strcat(\"{defaultDb}\", \"{KustoDatabaseTableNames.Separator}\", Name)";
+            var readFunctionsCommand = $".show {KustoQLOperators.Functions} | {KustoQLOperators.Where} Parameters == '()' | {KustoQLOperators.Distinct} Name | {KustoQLOperators.Search} Name: '{tableName.EscapeKustoSingleQuotedString()}' | {KustoQLOperators.Project} strcat(\"{defaultDb.EscapeKustoDoubleQuotedString()}\", \"{KustoDatabaseTableNames.Separator}\", Name)";
 
             using var kustoFunctions = await Kusto.ExecuteControlCommandAsync(readFunctionsCommand, RequestContext);
             if (kustoFunctions != null)

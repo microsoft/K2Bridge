@@ -29,7 +29,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         new() { " ", "AND", "OR", "NOT", "\"", ":", "(", ")", "[", "]", "{", "}", "*", "&&", "+", "-", "|", "?", "\\", "^", "~" };
 
     private static readonly Regex NumericComparisonPattern =
-        new(@"^\s*(>=|<=|>|<)\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
+        new(@"^\s*(>=|<=|>|<)\s*[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
 
     /// <inheritdoc/>
     public void Visit(QueryStringClause queryStringClause)
@@ -54,7 +54,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                 if (isNumeric)
                 {
                     // Check to see whether this Phrase contains just a numeric or >=, <=, > or > examples
-                    if (decimal.TryParse(queryStringClause.Phrase, out var _))
+                    if (IsMatchWithTimeout(NumericLiteralPattern, queryStringClause.Phrase))
                     {
                         queryStringClause.KustoQL = $"{parsedFieldName} {KustoQLOperators.Equal} {queryStringClause.Phrase}";
                     }
@@ -62,7 +62,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
                     {
                         if (!IsMatchWithTimeout(NumericComparisonPattern, queryStringClause.Phrase))
                         {
-                            throw new IllegalClauseException($"Invalid numeric expression '{queryStringClause.Phrase}'.");
+                            throw new IllegalClauseException("Invalid numeric comparison expression.");
                         }
 
                         queryStringClause.KustoQL = $"{parsedFieldName} {queryStringClause.Phrase}";

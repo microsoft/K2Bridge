@@ -109,6 +109,24 @@ public class RangeVisitorTests
         return VisitRangeClause(rangeClause);
     }
 
+    [TestCase(
+        ExpectedResult = "0 >= strcmp('a\\r\\nb', tostring(['myField'])) and 0 < strcmp('c', tostring(['myField']))",
+        TestName = "Visit_WithLineBreakInTextInput_EscapesValue")]
+    public string TestTextRangeVisitorEscapesLineBreaks()
+    {
+        var rangeClause = CreateRangeClause("myField", "a\r\nb", null, null, "c", "other");
+
+        return VisitRangeClause(rangeClause);
+    }
+
+    [Test]
+    public void Visit_WithNonAsciiDigitsOnNumericField_ThrowsException()
+    {
+        var rangeClause = CreateRangeClause("myField", "\u0661\u0662", null, null, "5", "other");
+
+        Assert.Throws(typeof(IllegalClauseException), () => VisitRangeClause(rangeClause, type: "integer"));
+    }
+
     private static string VisitRangeClause(RangeClause clause, string fieldName = "myField", string type = "string")
     {
         var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor(fieldName, type);

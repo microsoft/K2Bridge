@@ -129,7 +129,20 @@ public class QueryStringClauseVisitorTests
         return queryClause.KustoQL;
     }
 
+    [TestCase("5", ExpectedResult = "['count'] == 5")]
+    [TestCase("-1.5e3", ExpectedResult = "['count'] == -1.5e3")]
+    public string Visit_WithNumericEqualityTerm_ReturnsEquality(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Term, ParsedFieldName = "count" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
+    }
+
     [TestCase("> 1 or true")]
+    [TestCase("1,000")]
+    [TestCase("\u0661\u0662")]
+    [TestCase(">\u0661\u0662")]
     [TestCase(">1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111x")]
     public void Visit_WithInvalidNumericTerm_ThrowsException(string phrase)
     {

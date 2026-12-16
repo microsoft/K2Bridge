@@ -20,7 +20,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 {
     // Unambiguous pattern (fraction is an optional group) plus a match timeout, since net6.0 lacks RegexOptions.NonBacktracking.
     private static readonly Regex NumericLiteralPattern =
-        new(@"^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
+        new(@"^\s*[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
 
     private readonly string defaultDatabaseName;
     private readonly ISchemaRetrieverFactory schemaRetrieverFactory;
@@ -112,15 +112,17 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         elasticSearchDSL.KustoQL = queryStringBuilder.ToString();
     }
 
+    // Kusto sort keywords are case-sensitive, so recognized directions are normalized to lowercase.
     private static string EnsureSortOrder(string order) =>
-        string.IsNullOrEmpty(order) || order.Equals("asc", System.StringComparison.OrdinalIgnoreCase) || order.Equals("desc", System.StringComparison.OrdinalIgnoreCase)
-            ? order
-            : throw new IllegalClauseException($"Invalid sort order '{order}'.");
+        order == null ? null
+        : order.Equals("asc", System.StringComparison.OrdinalIgnoreCase) ? "asc"
+        : order.Equals("desc", System.StringComparison.OrdinalIgnoreCase) ? "desc"
+        : throw new IllegalClauseException("Invalid sort order. Expected 'asc' or 'desc'.");
 
     private static string EnsureNumericLiteral(string value) =>
         value != null && IsMatchWithTimeout(NumericLiteralPattern, value)
             ? value
-            : throw new IllegalClauseException($"Invalid numeric value '{value}'.");
+            : throw new IllegalClauseException("Invalid numeric value.");
 
     private static bool IsMatchWithTimeout(Regex pattern, string value)
     {

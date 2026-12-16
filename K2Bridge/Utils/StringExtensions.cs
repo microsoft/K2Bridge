@@ -26,7 +26,7 @@ public static class StringExtensions
     /// <param name="str">The value to escape.</param>
     /// <returns>The escaped value.</returns>
     public static string EscapeKustoSingleQuotedString(this string str) =>
-        str?.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("'", @"\'", StringComparison.Ordinal);
+        str?.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("'", @"\'", StringComparison.Ordinal).EscapeKustoLineBreaks();
 
     /// <summary>
     /// Escapes a value so it can be safely embedded in a double-quoted Kusto string literal.
@@ -34,7 +34,7 @@ public static class StringExtensions
     /// <param name="str">The value to escape.</param>
     /// <returns>The escaped value.</returns>
     public static string EscapeKustoDoubleQuotedString(this string str) =>
-        str?.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("\"", @"\""", StringComparison.Ordinal);
+        str?.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("\"", @"\""", StringComparison.Ordinal).EscapeKustoLineBreaks();
 
     public static string EscapeSlashesAndQuotes(this string str)
     {
@@ -42,4 +42,7 @@ public static class StringExtensions
 
         return str.EscapeSlashes().Replace(@"""", @"\""", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static string EscapeKustoLineBreaks(this string str) =>
+        str.Replace("\r", @"\r", StringComparison.Ordinal).Replace("\n", @"\n", StringComparison.Ordinal);
 }
