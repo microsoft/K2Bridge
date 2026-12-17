@@ -18,7 +18,14 @@ public static class StringExtensions
         return str.Replace(@"\", @"\\", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static string QuoteKustoTable(this string table) => $"['{table.EscapeKustoSingleQuotedString()}']";
+    public static string QuoteKustoTable(this string table) => table.QuoteKustoIdentifier();
+
+    /// <summary>
+    /// Quotes a table, column or other entity name as a bracketed Kusto identifier, e.g. <c>['my column']</c>.
+    /// </summary>
+    /// <param name="name">The identifier to quote.</param>
+    /// <returns>The escaped, bracketed identifier.</returns>
+    public static string QuoteKustoIdentifier(this string name) => $"['{name.EscapeKustoSingleQuotedString()}']";
 
     /// <summary>
     /// Escapes a value so it can be safely embedded in a single-quoted Kusto string literal or bracketed identifier.

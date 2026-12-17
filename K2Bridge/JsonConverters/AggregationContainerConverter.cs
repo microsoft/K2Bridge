@@ -10,6 +10,8 @@ using K2Bridge.JsonConverters.Base;
 using K2Bridge.Models.Request.Aggregations;
 using K2Bridge.Models.Request.Aggregations.Bucket;
 using K2Bridge.Models.Request.Aggregations.Metric;
+using K2Bridge.Utils;
+using K2Bridge.Visitors;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -65,6 +67,12 @@ internal class AggregationContainerConverter : ReadOnlyJsonConverter
         var key = reader.Path.Split(".")[^1];
         if (aggregation != null && !string.IsNullOrWhiteSpace(key))
         {
+            // '%' separates the aggregation name from its metadata in result column names, so it can't appear in the name.
+            if (key.Contains(AggregationsConstants.MetadataSeparator, StringComparison.Ordinal))
+            {
+                throw new IllegalClauseException($"Aggregation names must not contain '{AggregationsConstants.MetadataSeparator}'.");
+            }
+
             aggregation.Key = key;
         }
 

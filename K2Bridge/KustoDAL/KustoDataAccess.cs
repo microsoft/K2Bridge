@@ -215,7 +215,7 @@ internal class KustoDataAccess : IKustoDataAccess
     {
         var sample = MaxDynamicSamples.HasValue ? $" | {KustoQLOperators.Sample} {MaxDynamicSamples.Value}" : string.Empty;
         var ingestionTime = MaxDynamicSamplesIngestionTimeHours.HasValue ? $" | {KustoQLOperators.Where} {KustoQLOperators.IngestionTime}() > {KustoQLOperators.Ago}({MaxDynamicSamplesIngestionTimeHours.Value}{KustoQLOperators.HoursMark})" : string.Empty;
-        var query = $"{tableName.QuoteKustoTable()}{ingestionTime}{sample} | {KustoQLOperators.Summarize} {KustoQLOperators.BuildSchema}({fieldCapabilityElement.Name})";
+        var query = $"{tableName.QuoteKustoTable()}{ingestionTime}{sample} | {KustoQLOperators.Summarize} {KustoQLOperators.BuildSchema}({fieldCapabilityElement.Name.QuoteKustoIdentifier()})";
         var (_, result) = await Kusto.ExecuteQueryAsync(new QueryData(query, tableName), RequestContext, databaseName);
         result.Read();
         var jsonResult = result[0];

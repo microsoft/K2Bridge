@@ -293,7 +293,7 @@ internal static class AggregateFactory
                 AggregationsConstants.Percentile => GetPercentileAggregate(column.ColumnName, columnMetadata, row, logger),
                 AggregationsConstants.ExtendedStats => GetExtendedStatsAggregate(column.ColumnName, columnMetadata, row, logger),
                 AggregationsConstants.TopHits => GetTopHitsAggregate(column.ColumnName, columnMetadata, row, logger, query),
-                _ => throw new InvalidOperationException($"Failed to parse column metadata. {metric} is invalid."),
+                _ => throw new InvalidOperationException("Failed to parse column metadata: unknown aggregation metric."),
             };
 
             aggregateDictionary.Add(key, aggregate);
