@@ -5,6 +5,7 @@
 namespace K2Bridge.Tests.UnitTests.Visitors;
 
 using K2Bridge.Models.Request.Queries;
+using K2Bridge.Visitors;
 using Lucene.Net.QueryParsers;
 using NUnit.Framework;
 
@@ -116,6 +117,67 @@ public class QueryStringClauseVisitorTests
         var queryClause = CreateQueryStringClause("\"\"", false);
 
         return VisitQuery(queryClause);
+    }
+
+    [TestCase(">=5", ExpectedResult = "['count'] >=5")]
+    [TestCase("< -1.5", ExpectedResult = "['count'] < -1.5")]
+    [TestCase("> .5", ExpectedResult = "['count'] > 0.5")]
+    [TestCase(">=-.5e1", ExpectedResult = "['count'] >=-0.5e1")]
+    [TestCase(">   .5", ExpectedResult = "['count'] >   0.5")]
+    public string Visit_WithNumericComparisonTerm_ReturnsComparison(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Term, ParsedFieldName = "count" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
+    }
+
+    [TestCase("5", ExpectedResult = "['count'] == 5")]
+    [TestCase("-1.5e3", ExpectedResult = "['count'] == -1.5e3")]
+    [TestCase(".5", ExpectedResult = "['count'] == 0.5")]
+    [TestCase("-.5", ExpectedResult = "['count'] == -0.5")]
+    public string Visit_WithNumericEqualityTerm_ReturnsEquality(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Term, ParsedFieldName = "count" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
+    }
+
+    [TestCase("> 1 or true")]
+    [TestCase("1,000")]
+    [TestCase("\u0661\u0662")]
+    [TestCase(">\u0661\u0662")]
+    [TestCase(">1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111x")]
+    public void Visit_WithInvalidNumericTerm_ThrowsException(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("count", "long");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Term, ParsedFieldName = "count" };
+
+        Assert.Throws<IllegalClauseException>(() => visitor.Visit(queryClause));
+    }
+
+    [TestCase(null, ExpectedResult = "* has \"a\\r\\nb\"")]
+    [TestCase("Term", ExpectedResult = "['text'] has \"a\\r\\nb\"")]
+    [TestCase("Phrase", ExpectedResult = "['text'] contains \"a\\r\\nb\"")]
+    [TestCase("Wildcard", ExpectedResult = "['text'] matches regex \"a\\r\\nb\"")]
+    [TestCase("Prefix", ExpectedResult = "['text'] hasprefix \"a\\r\\nb\"")]
+    public string Visit_WithLineBreakInText_EscapesLineBreaks(string parsedType)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("text", "string");
+        var queryClause = new QueryStringClause { Phrase = "a\r\nb", ParsedType = parsedType == null ? null : System.Enum.Parse<QueryStringClause.Subtype>(parsedType), ParsedFieldName = "text" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
+    }
+
+    [TestCase("a\\*b?c*", ExpectedResult = "['text'] matches regex \"a\\\\*b(.)c(.)*\"")]
+    [TestCase("a\"b*", ExpectedResult = "['text'] matches regex \"a\\\"b(.)*\"")]
+    public string Visit_WithWildcardEscapes_KeepsRegexEscaping(string phrase)
+    {
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("text", "string");
+        var queryClause = new QueryStringClause { Phrase = phrase, ParsedType = QueryStringClause.Subtype.Wildcard, ParsedFieldName = "text" };
+        visitor.Visit(queryClause);
+        return queryClause.KustoQL;
     }
 
     private static string VisitQuery(QueryStringClause queryStringClause)

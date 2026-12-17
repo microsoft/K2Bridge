@@ -7,6 +7,7 @@ namespace K2Bridge.JsonConverters;
 using System;
 using K2Bridge.JsonConverters.Base;
 using K2Bridge.Models.Request.Aggregations.Bucket;
+using K2Bridge.Visitors;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -29,6 +30,12 @@ internal class TermsOrderConverter : ReadOnlyJsonConverter
 
         if (property != null)
         {
+            // An omitted order keeps the default, but an explicit null is invalid, as it is in Elasticsearch.
+            if (property.Value.Type == JTokenType.Null)
+            {
+                throw new IllegalClauseException("Invalid sort order. Expected 'asc' or 'desc'.");
+            }
+
             obj.SortField = property.Name;
             obj.SortOrder = property.Value.ToString();
         }

@@ -12,7 +12,7 @@ using NUnit.Framework;
 public class SortVisitorTests
 {
     [TestCase(
-        ExpectedResult = "['myFieldName'] ASC",
+        ExpectedResult = "['myFieldName'] asc",
         TestName = "Visit_WithBasicInput_ReturnsExpectedResult")]
     public string TestBasicSortVisitor()
     {

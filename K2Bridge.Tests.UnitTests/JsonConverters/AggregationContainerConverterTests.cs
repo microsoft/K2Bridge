@@ -576,6 +576,50 @@ public class AggregationContainerConverterTests
             new TestCaseData(NoAggAggregation, ExpectedNoAggAggregation).SetName("JsonDeserializeObject_WithNoAgg_DeserializedCorrectly"),
         };
 
+    [TestCase(@"{""field"": ""f"", ""order"": {""_key"": """"}}", ExpectedResult = "")]
+    [TestCase(@"{""field"": ""f"", ""order"": {""_key"": ""asc""}}", ExpectedResult = "asc")]
+    public string TermsOrderConverter_ReadsSortOrder(string json)
+    {
+        return Newtonsoft.Json.JsonConvert.DeserializeObject<TermsAggregation>(json).Order.SortOrder;
+    }
+
+    [Test]
+    public void TermsOrderConverter_WithExplicitNullSortOrder_ThrowsException()
+    {
+        var json = @"{""field"": ""f"", ""order"": {""_key"": null}}";
+
+        Assert.Throws<K2Bridge.Visitors.IllegalClauseException>(
+            () => Newtonsoft.Json.JsonConvert.DeserializeObject<TermsAggregation>(json));
+    }
+
+    [Test]
+    public void TermsOrderConverter_WithOmittedOrder_KeepsDefault()
+    {
+        var json = @"{""field"": ""f""}";
+
+        Assert.IsNull(Newtonsoft.Json.JsonConvert.DeserializeObject<TermsAggregation>(json).Order);
+    }
+
+    [TestCase(@"{""aggs"": {""foo%bar"": {""avg"": {""field"": ""f""}}}}", TestName = "AggregationConverter_WithPercentInAvgName_ThrowsException")]
+    [TestCase(@"{""aggs"": {""x%tophits"": {""avg"": {""field"": ""f""}}}}", TestName = "AggregationConverter_WithMetadataLikeAvgName_ThrowsException")]
+    [TestCase(@"{""aggs"": {""foo%bar"": {""top_hits"": {""docvalue_fields"": [{""field"": ""f""}], ""size"": 1, ""sort"": [{""s"": {""order"": ""desc""}}]}}}}", TestName = "AggregationConverter_WithPercentInTopHitsName_ThrowsException")]
+    [TestCase(@"{""aggs"": {""2"": {""terms"": {""field"": ""f""}, ""aggs"": {""a%b"": {""max"": {""field"": ""g""}}}}}}", TestName = "AggregationConverter_WithPercentInSubAggregationName_ThrowsException")]
+    public void AggregationConverter_WithPercentInAggregationName_ThrowsException(string json)
+    {
+        Assert.Throws<K2Bridge.Visitors.IllegalClauseException>(
+            () => Newtonsoft.Json.JsonConvert.DeserializeObject<AggregationContainer>(json));
+    }
+
+    [Test]
+    public void AggregationConverter_WithNameWithoutPercent_KeepsName()
+    {
+        var json = @"{""aggs"": {""my_agg-1"": {""avg"": {""field"": ""f""}}}}";
+
+        var container = Newtonsoft.Json.JsonConvert.DeserializeObject<AggregationContainer>(json);
+
+        Assert.AreEqual("my_agg-1", container.SubAggregations["my_agg-1"].PrimaryAggregation.Key);
+    }
+
     [TestCaseSource(nameof(AggregationTestCases))]
     public void TestAggregationConverter(string queryString, object expected)
     {

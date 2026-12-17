@@ -133,6 +133,33 @@ public class RangeConverterTests
             new TestCaseData(QueryTimestampRangeSingleNoPair, ExpectedValidQueryTimestampRangeSingleNoPair).SetName("JsonDeserializeObject_WithQueryTimestampRangeNoPair_DeserializedCorrectly"),
         };
 
+    [TestCase(@"{""myField"": {""gte"": "".5"", ""lt"": ""5""}}", "integer", ExpectedResult = "['myField'] >= 0.5 and ['myField'] < 5")]
+    [TestCase(@"{""myField"": {""gte"": ""a\nb"", ""lt"": ""c""}}", "string", ExpectedResult = "0 >= strcmp('a\\nb', tostring(['myField'])) and 0 < strcmp('c', tostring(['myField']))")]
+    public string JsonDeserializeObject_WithStringBounds_TranslatesToKql(string json, string fieldType)
+    {
+        var rangeClause = Newtonsoft.Json.JsonConvert.DeserializeObject<RangeClause>(json);
+
+        var visitor = K2Bridge.Tests.UnitTests.Visitors.VisitorTestsUtils.CreateAndVisitRootVisitor("myField", fieldType);
+        visitor.Visit(rangeClause);
+        return rangeClause.KustoQL;
+    }
+
+    [Test]
+    public void JsonDeserializeObject_WithHeavilyPaddedNumericBound_TranslatesQuickly()
+    {
+        var padding = new string(' ', 30000);
+        var json = $"{{\"myField\": {{\"gte\": \"{padding}1.5\", \"lt\": \"{padding}.5\"}}}}";
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var rangeClause = Newtonsoft.Json.JsonConvert.DeserializeObject<RangeClause>(json);
+        var visitor = K2Bridge.Tests.UnitTests.Visitors.VisitorTestsUtils.CreateAndVisitRootVisitor("myField", "integer");
+        visitor.Visit(rangeClause);
+        stopwatch.Stop();
+
+        Assert.AreEqual($"['myField'] >= {padding}1.5 and ['myField'] < {padding}0.5", rangeClause.KustoQL);
+        Assert.Less(stopwatch.ElapsedMilliseconds, 1000);
+    }
+
     [TestCaseSource(nameof(RangeTestCases))]
     public void TestRangeQueryStringQueries(string queryString, object expected)
     {

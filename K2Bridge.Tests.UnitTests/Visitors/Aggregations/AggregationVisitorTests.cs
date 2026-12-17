@@ -304,6 +304,34 @@ public class AggregationVisitorTests
         return aggregateClause.KustoQL;
     }
 
+    [TestCase(ExpectedResult = "['O\\'Brien%percentile%50.0%False']=percentiles_array(['fieldA'], 50)")]
+    public string AggregationVisit_WithQuoteInPercentileKey_EscapesKey()
+    {
+        var aggregateClause = new AggregationContainer()
+        {
+            PrimaryAggregation = new PercentileAggregation() { Field = "fieldA", Key = "O'Brien", Percents = new double[] { 50 }, Keyed = false },
+        };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockSchemaRetriever());
+        visitor.Visit(aggregateClause);
+
+        return aggregateClause.KustoQL;
+    }
+
+    [Test]
+    public void AggregationVisit_WithQuoteInExtendedStatsKey_EscapesKey()
+    {
+        var aggregateClause = new AggregationContainer()
+        {
+            PrimaryAggregation = new ExtendedStatsAggregation() { Field = "fieldA", Key = "O'Brien", Sigma = 2 },
+        };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockSchemaRetriever());
+        visitor.Visit(aggregateClause);
+
+        StringAssert.StartsWith("['O\\'Brien%extended_stats%2']=pack(", aggregateClause.KustoQL);
+    }
+
     [TestCase(ExpectedResult = "['A%percentile%50.0%False']=percentiles_array(todouble(['fieldA'].['B']), 50)")]
     public string AggregationVisit_WithDynamicLongPercentileAgg_ReturnsPercentilePrimary()
     {

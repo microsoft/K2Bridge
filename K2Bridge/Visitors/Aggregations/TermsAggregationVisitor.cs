@@ -31,9 +31,9 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         // OrderBy expression: | order by count_ desc
         var orderByExpression = termsAggregation.Order?.SortField switch
         {
-            "_key" => $"{KustoQLOperators.CommandSeparator} {KustoQLOperators.OrderBy} {EncodeKustoField(termsAggregation.Key)} {termsAggregation.Order.SortOrder}",
-            "_count" => $"{KustoQLOperators.CommandSeparator} {KustoQLOperators.OrderBy} {EncodeKustoField(BucketColumnNames.Count)} {termsAggregation.Order.SortOrder}",
-            { } s => $"{KustoQLOperators.CommandSeparator} {KustoQLOperators.OrderBy} {EncodeKustoField(s)} {termsAggregation.Order.SortOrder}",
+            "_key" => $"{KustoQLOperators.CommandSeparator} {KustoQLOperators.OrderBy} {EncodeKustoField(termsAggregation.Key)} {EnsureSortOrder(termsAggregation.Order.SortOrder)}",
+            "_count" => $"{KustoQLOperators.CommandSeparator} {KustoQLOperators.OrderBy} {EncodeKustoField(BucketColumnNames.Count)} {EnsureSortOrder(termsAggregation.Order.SortOrder)}",
+            { } s => $"{KustoQLOperators.CommandSeparator} {KustoQLOperators.OrderBy} {EncodeKustoField(s)} {EnsureSortOrder(termsAggregation.Order.SortOrder)}",
             _ => string.Empty,
         };
 

@@ -54,6 +54,41 @@ public class TermsAggregationVisitorTests
         return termsAggregation.KustoQL;
     }
 
+    [TestCase("Asc", ExpectedResult = "\nlet _extdata = _data\n| extend ['key'] = ['field'];\nlet _summarizablemetrics = _extdata\n| summarize metric by ['key']\n| order by ['key'] asc\n| limit 10;\n(_summarizablemetrics\n| order by ['key'] asc\n| as aggs);")]
+    public string TermsVisit_WithMixedCaseSortOrder_NormalizesToLowercase(string sortOrder)
+    {
+        var termsAggregation = new TermsAggregation()
+        {
+            Field = "field",
+            Key = "key",
+            Size = 10,
+            Order = new TermsOrder() { SortField = "_key", SortOrder = sortOrder },
+            Metric = "metric",
+        };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockSchemaRetriever());
+        visitor.Visit(termsAggregation);
+
+        return termsAggregation.KustoQL;
+    }
+
+    [Test]
+    public void TermsVisit_WithEmptySortOrder_ThrowsException()
+    {
+        var termsAggregation = new TermsAggregation()
+        {
+            Field = "field",
+            Key = "key",
+            Size = 10,
+            Order = new TermsOrder() { SortField = "_key", SortOrder = string.Empty },
+            Metric = "metric",
+        };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockSchemaRetriever());
+
+        Assert.Throws<IllegalClauseException>(() => visitor.Visit(termsAggregation));
+    }
+
     [TestCase("_count", ExpectedResult = "\nlet _extdata = _data\n| extend ['key'] = tostring(['field'].['A']);\nlet _summarizablemetrics = _extdata\n| summarize metric by ['key']\n| order by ['count_'] desc\n| limit 10;\n(_summarizablemetrics\n| order by ['count_'] desc\n| as aggs);", TestName = "TermsVisit_WithAggregationSortCount_ReturnsValidResponse")]
     [TestCase("_key", ExpectedResult = "\nlet _extdata = _data\n| extend ['key'] = tostring(['field'].['A']);\nlet _summarizablemetrics = _extdata\n| summarize metric by ['key']\n| order by ['key'] desc\n| limit 10;\n(_summarizablemetrics\n| order by ['key'] desc\n| as aggs);", TestName = "TermsVisit_WithAggregationKeyCount_ReturnsValidResponse")]
     [TestCase("1", ExpectedResult = "\nlet _extdata = _data\n| extend ['key'] = tostring(['field'].['A']);\nlet _summarizablemetrics = _extdata\n| summarize metric by ['key']\n| order by ['1'] desc\n| limit 10;\n(_summarizablemetrics\n| order by ['1'] desc\n| as aggs);", TestName = "TermsVisit_WithAggregationCustomCount_ReturnsValidResponse")]

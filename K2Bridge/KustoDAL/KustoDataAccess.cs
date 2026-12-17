@@ -71,7 +71,7 @@ internal class KustoDataAccess : IKustoDataAccess
         {
             Logger.LogDebug("Getting schema for table '{@indexName}'", indexName);
             var (databaseName, tableName) = KustoDatabaseTableNames.FromElasticIndexName(indexName, Kusto.DefaultDatabaseName);
-            var kustoCommand = $".show {KustoQLOperators.Databases} {KustoQLOperators.Schema} | {KustoQLOperators.Where} TableName=='{tableName}' {KustoQLOperators.And} DatabaseName=='{databaseName}' {KustoQLOperators.And} ColumnName!='' | {KustoQLOperators.Project} ColumnName, ColumnType";
+            var kustoCommand = $".show {KustoQLOperators.Databases} {KustoQLOperators.Schema} | {KustoQLOperators.Where} TableName=='{tableName.EscapeKustoSingleQuotedString()}' {KustoQLOperators.And} DatabaseName=='{databaseName.EscapeKustoSingleQuotedString()}' {KustoQLOperators.And} ColumnName!='' | {KustoQLOperators.Project} ColumnName, ColumnType";
 
             using var kustoResults = await Kusto.ExecuteControlCommandAsync(kustoCommand, RequestContext, databaseName);
             await MapFieldCaps(kustoResults, response, tableName, databaseName);
@@ -113,7 +113,7 @@ internal class KustoDataAccess : IKustoDataAccess
         {
             Logger.LogDebug("Listing tables matching '{@indexName}'", indexName);
             var (databaseName, tableName) = KustoDatabaseTableNames.FromElasticIndexName(indexName, Kusto.DefaultDatabaseName);
-            var readTablesCommand = $".show {KustoQLOperators.Databases} {KustoQLOperators.Schema} | {KustoQLOperators.Where} TableName != '' | {KustoQLOperators.Distinct} TableName, DatabaseName | {KustoQLOperators.Search} TableName: '{tableName}' | {KustoQLOperators.Search} DatabaseName: '{databaseName}' |  {KustoQLOperators.Project} strcat(DatabaseName, \"{KustoDatabaseTableNames.Separator}\", TableName)";
+            var readTablesCommand = $".show {KustoQLOperators.Databases} {KustoQLOperators.Schema} | {KustoQLOperators.Where} TableName != '' | {KustoQLOperators.Distinct} TableName, DatabaseName | {KustoQLOperators.Search} TableName: '{tableName.EscapeKustoSingleQuotedString()}' | {KustoQLOperators.Search} DatabaseName: '{databaseName.EscapeKustoSingleQuotedString()}' |  {KustoQLOperators.Project} strcat(DatabaseName, \"{KustoDatabaseTableNames.Separator}\", TableName)";
 
             using var kustoTables = await Kusto.ExecuteControlCommandAsync(readTablesCommand, RequestContext);
             if (kustoTables != null)
@@ -126,7 +126,7 @@ internal class KustoDataAccess : IKustoDataAccess
 
             Logger.LogDebug("Listing functions matching '{@indexName}'", indexName);
             var defaultDb = Kusto.DefaultDatabaseName;
-            var readFunctionsCommand = $".show {KustoQLOperators.Functions} | {KustoQLOperators.Where} Parameters == '()' | {KustoQLOperators.Distinct} Name | {KustoQLOperators.Search} Name: '{tableName}' | {KustoQLOperators.Project} strcat(\"{defaultDb}\", \"{KustoDatabaseTableNames.Separator}\", Name)";
+            var readFunctionsCommand = $".show {KustoQLOperators.Functions} | {KustoQLOperators.Where} Parameters == '()' | {KustoQLOperators.Distinct} Name | {KustoQLOperators.Search} Name: '{tableName.EscapeKustoSingleQuotedString()}' | {KustoQLOperators.Project} strcat(\"{defaultDb.EscapeKustoDoubleQuotedString()}\", \"{KustoDatabaseTableNames.Separator}\", Name)";
 
             using var kustoFunctions = await Kusto.ExecuteControlCommandAsync(readFunctionsCommand, RequestContext);
             if (kustoFunctions != null)
@@ -215,7 +215,7 @@ internal class KustoDataAccess : IKustoDataAccess
     {
         var sample = MaxDynamicSamples.HasValue ? $" | {KustoQLOperators.Sample} {MaxDynamicSamples.Value}" : string.Empty;
         var ingestionTime = MaxDynamicSamplesIngestionTimeHours.HasValue ? $" | {KustoQLOperators.Where} {KustoQLOperators.IngestionTime}() > {KustoQLOperators.Ago}({MaxDynamicSamplesIngestionTimeHours.Value}{KustoQLOperators.HoursMark})" : string.Empty;
-        var query = $"{tableName.QuoteKustoTable()}{ingestionTime}{sample} | {KustoQLOperators.Summarize} {KustoQLOperators.BuildSchema}({fieldCapabilityElement.Name})";
+        var query = $"{tableName.QuoteKustoTable()}{ingestionTime}{sample} | {KustoQLOperators.Summarize} {KustoQLOperators.BuildSchema}({fieldCapabilityElement.Name.QuoteKustoIdentifier()})";
         var (_, result) = await Kusto.ExecuteQueryAsync(new QueryData(query, tableName), RequestContext, databaseName);
         result.Read();
         var jsonResult = result[0];

@@ -55,7 +55,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
         // We don't use EncodeKustoField on this key because it may a decimal value, that contains a '.'
         // Example: ['A%extended_stats%2.5']
-        var keyWithMetadata = $"['{string.Join(AggregationsConstants.MetadataSeparator, metadata)}']";
+        var keyWithMetadata = $"['{string.Join(AggregationsConstants.MetadataSeparator, metadata).EscapeKustoSingleQuotedString()}']";
 
         var count = $"{KustoQLOperators.Count}()";
         var min = $"{KustoQLOperators.Min}({EncodeKustoField(extendedStatsAggregation)})";
@@ -142,7 +142,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
         // We don't use EncodeKustoField on this key because it contains a '.' but isn't dynamic
         // Example: ['A%percentile%25.0%50.0%99.0%False']=percentiles_array(fieldA, 25,50,99)']
-        var keyWithMetadata = $"['{string.Join(AggregationsConstants.MetadataSeparator, metadata)}']";
+        var keyWithMetadata = $"['{string.Join(AggregationsConstants.MetadataSeparator, metadata).EscapeKustoSingleQuotedString()}']";
         percentileAggregation.KustoQL = $"{keyWithMetadata}={KustoQLOperators.PercentilesArray}({EncodeKustoField(percentileAggregation)}, {valuesForOperator})";
 
         VisitedMetrics.Add(keyWithMetadata);
@@ -156,12 +156,12 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
         // top 2 by timestamp asc
         var sort = topHitsAggregation.Sort.First();
-        var topHitsExpression = $"{KustoQLOperators.Top} {topHitsAggregation.Size} by {EncodeKustoField(sort.FieldName, true)} {sort.Order}";
+        var topHitsExpression = $"{KustoQLOperators.Top} {topHitsAggregation.Size} by {EncodeKustoField(sort.FieldName, true)} {EnsureSortOrder(sort.Order)}";
 
         // ['4']=pack('field', AvgTicketPrice, 'order', timestamp)
         var data = new Dictionary<string, string>
             {
-                { $"'{AggregationsConstants.SourceField}'", $"'{topHitsAggregation.Field}'" },
+                { $"'{AggregationsConstants.SourceField}'", $"'{topHitsAggregation.Field.EscapeKustoSingleQuotedString()}'" },
                 { $"'{AggregationsConstants.SourceValue}'", EncodeKustoField(topHitsAggregation.Field) },
                 { $"'{AggregationsConstants.SortValue}'", EncodeKustoField(sort.FieldName) },
             };
@@ -179,7 +179,10 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         var keyWithMetadata = EncodeKustoField(string.Join(AggregationsConstants.MetadataSeparator, metadata));
         var summarizeExpression = $"{keyWithMetadata}={KustoQLOperators.MakeList}({EncodeKustoField(topHitsAggregation.Key)})";
 
-        var partionQueryName = $"_{AggregationsConstants.TopHits}{topHitsAggregation.Key}";
+        // The aggregation name is used in a bare let identifier, so fall back to a positional alias when it isn't alphanumeric.
+        var partionQueryName = !string.IsNullOrEmpty(topHitsAggregation.Key) && topHitsAggregation.Key.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9'))
+            ? $"_{AggregationsConstants.TopHits}{topHitsAggregation.Key}"
+            : $"_{AggregationsConstants.TopHits}_{SubQueriesStack.Count}";
 
         var definition = new PartitionQueryDefinition()
         {

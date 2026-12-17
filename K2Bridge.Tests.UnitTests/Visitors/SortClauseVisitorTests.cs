@@ -36,4 +36,27 @@ public class SortClauseVisitorTests
 
         return sortClause.KustoQL;
     }
+
+    [Test]
+    public void Visit_WithInvalidOrder_ThrowsException()
+    {
+        var sortClause = new SortClause() { FieldName = "wibble", Order = "asc | take 1" };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockSchemaRetriever());
+
+        Assert.Throws<IllegalClauseException>(() => visitor.Visit(sortClause));
+    }
+
+    [TestCase(
+        ExpectedResult = "['wib\\'ble'] desc",
+        TestName = "Visit_WithQuoteInFieldName_EscapesField")]
+    public string EscapesFieldName()
+    {
+        var sortClause = new SortClause() { FieldName = "wib'ble", Order = "desc" };
+
+        var visitor = new ElasticSearchDSLVisitor(SchemaRetrieverMock.CreateMockSchemaRetriever());
+        visitor.Visit(sortClause);
+
+        return sortClause.KustoQL;
+    }
 }

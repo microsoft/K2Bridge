@@ -7,6 +7,7 @@ namespace K2Bridge.Visitors;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using K2Bridge.KustoDAL;
 using K2Bridge.Models.Request;
 using K2Bridge.Models.Request.Aggregations.Metric;
@@ -17,6 +18,15 @@ using K2Bridge.Utils;
 /// </summary>
 internal partial class ElasticSearchDSLVisitor : IVisitor
 {
+    // Unambiguous pattern (fraction is an optional group) plus a match timeout, since net6.0 lacks RegexOptions.NonBacktracking.
+    private static readonly Regex NumericLiteralPattern =
+        new(@"^\s*[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?\s*$", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
+
+    // Kusto rejects a leading-dot literal such as .5, so a zero is inserted before the dot.
+    // The second whitespace run sits inside the operator group so the two runs can't overlap and backtrack.
+    private static readonly Regex LeadingDotPattern =
+        new(@"^(\s*(?:(>=|<=|>|<)\s*)?[+-]?)\.", RegexOptions.Compiled, System.TimeSpan.FromMilliseconds(100));
+
     private readonly string defaultDatabaseName;
     private readonly ISchemaRetrieverFactory schemaRetrieverFactory;
 
@@ -54,7 +64,7 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
 
         if (elasticSearchDSL.Query.Bool != null)
         {
-            queryStringBuilder.Append($"{KustoQLOperators.Let} {KustoTableNames.Data} = database(\"{databaseName}\").{tableName.QuoteKustoTable()} {translatedQueryExpression};");
+            queryStringBuilder.Append($"{KustoQLOperators.Let} {KustoTableNames.Data} = database(\"{databaseName.EscapeKustoDoubleQuotedString()}\").{tableName.QuoteKustoTable()} {translatedQueryExpression};");
 
             // Aggregations
             if (elasticSearchDSL.Aggregations?.Count > 0)
@@ -101,13 +111,40 @@ internal partial class ElasticSearchDSLVisitor : IVisitor
         else
         {
             // ViewSingleDocument query
-            queryStringBuilder.Append($"database(\"{databaseName}\").{tableName.QuoteKustoTable()} {translatedQueryExpression} | as {KustoTableNames.Hits};");
+            queryStringBuilder.Append($"database(\"{databaseName.EscapeKustoDoubleQuotedString()}\").{tableName.QuoteKustoTable()} {translatedQueryExpression} | as {KustoTableNames.Hits};");
         }
 
         elasticSearchDSL.KustoQL = queryStringBuilder.ToString();
     }
 
-    private static string QuoteKustoField(string field) => field == null ? null : string.Join(".", field.Split(".").Select(s => $"['{s}']"));
+    // Kusto sort keywords are case-sensitive, so recognized directions are normalized to lowercase.
+    private static string EnsureSortOrder(string order) =>
+        order == null ? null
+        : order.Equals("asc", System.StringComparison.OrdinalIgnoreCase) ? "asc"
+        : order.Equals("desc", System.StringComparison.OrdinalIgnoreCase) ? "desc"
+        : throw new IllegalClauseException("Invalid sort order. Expected 'asc' or 'desc'.");
+
+    private static string EnsureNumericLiteral(string value) =>
+        value != null && IsMatchWithTimeout(NumericLiteralPattern, value)
+            ? NormalizeLeadingDot(value)
+            : throw new IllegalClauseException("Invalid numeric value.");
+
+    private static string NormalizeLeadingDot(string validatedNumeric) =>
+        LeadingDotPattern.Replace(validatedNumeric, "${1}0.", 1);
+
+    private static bool IsMatchWithTimeout(Regex pattern, string value)
+    {
+        try
+        {
+            return pattern.IsMatch(value);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private static string QuoteKustoField(string field) => field == null ? null : string.Join(".", field.Split(".").Select(s => $"['{s.EscapeKustoSingleQuotedString()}']"));
 
     private static bool IsFieldDynamic(string field) => field?.Contains('.') ?? false;
 

@@ -63,4 +63,30 @@ public class FiltersAggregationVisitorTests
 
         return filtersAggregation.KustoQL;
     }
+
+    [Test]
+    public void FiltersVisit_WithQuotesInNames_EscapesLiterals()
+    {
+        var filtersAggregation = new FiltersAggregation()
+        {
+            Metric = "wibble",
+            Key = "O'Brien",
+            Filters = new Dictionary<string, FiltersBoolQuery>()
+            {
+                ["k'1"] = new FiltersBoolQuery
+                {
+                    BoolQuery = new BoolQuery()
+                    {
+                        Must = new List<QueryStringClause>() { new QueryStringClause() { Phrase = "foo", Wildcard = true, Default = "*" } },
+                    },
+                },
+            },
+        };
+
+        var visitor = VisitorTestsUtils.CreateAndVisitRootVisitor("dayOfWeek", "double");
+        visitor.Visit(filtersAggregation);
+
+        StringAssert.Contains("['O\\'Brien'] = pack_array('k\\'1')", filtersAggregation.KustoQL);
+        StringAssert.Contains("['O\\'Brien','k\\'1'] | as metadata;", filtersAggregation.KustoQL);
+    }
 }

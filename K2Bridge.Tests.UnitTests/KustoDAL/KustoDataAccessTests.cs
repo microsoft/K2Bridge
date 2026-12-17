@@ -216,7 +216,7 @@ public class KustoDataAccessTests
                   }
                   "));
 
-        calls[0].QueryCommandText.Should().Be("['testIndexName'] | summarize buildschema(mydynamic)");
+        calls[0].QueryCommandText.Should().Be("['testIndexName'] | summarize buildschema(['mydynamic'])");
     }
 
     [Test]
@@ -391,7 +391,7 @@ public class KustoDataAccessTests
                   "));
 
         calls.Should().HaveCount(1);
-        calls[0].QueryCommandText.Should().Be("['testIndexName'] | summarize buildschema(mydynamic)");
+        calls[0].QueryCommandText.Should().Be("['testIndexName'] | summarize buildschema(['mydynamic'])");
 
         memoryCache.Get<FieldCapabilityResponse>("testIndexName").Should().NotBeNull();
         var response2 = await kusto.GetFieldCapsAsync("testIndexName");
@@ -604,7 +604,7 @@ public class KustoDataAccessTests
         var kusto = new KustoDataAccess(memoryCache, mockQueryExecutor.Object, It.IsAny<RequestContext>(), new Mock<ILogger<KustoDataAccess>>().Object, samples);
         await kusto.GetFieldCapsAsync("testIndexName");
 
-        calls[0].QueryCommandText.Should().Be(@"['testIndexName'] | sample 10 | summarize buildschema(mydynamic)");
+        calls[0].QueryCommandText.Should().Be(@"['testIndexName'] | sample 10 | summarize buildschema(['mydynamic'])");
     }
 
     [Test]
@@ -634,7 +634,7 @@ public class KustoDataAccessTests
         var kusto = new KustoDataAccess(memoryCache, mockQueryExecutor.Object, It.IsAny<RequestContext>(), new Mock<ILogger<KustoDataAccess>>().Object, maxDynamicSamplesIngestionTimeHours: hours);
         await kusto.GetFieldCapsAsync("testIndexName");
 
-        calls[0].QueryCommandText.Should().Be(@"['testIndexName'] | where ingestion_time() > ago(4h) | summarize buildschema(mydynamic)");
+        calls[0].QueryCommandText.Should().Be(@"['testIndexName'] | where ingestion_time() > ago(4h) | summarize buildschema(['mydynamic'])");
     }
 
     [Test]
@@ -665,7 +665,40 @@ public class KustoDataAccessTests
         var kusto = new KustoDataAccess(memoryCache, mockQueryExecutor.Object, It.IsAny<RequestContext>(), new Mock<ILogger<KustoDataAccess>>().Object, samples, hours);
         await kusto.GetFieldCapsAsync("testIndexName");
 
-        calls[0].QueryCommandText.Should().Be(@"['testIndexName'] | where ingestion_time() > ago(4h) | sample 10 | summarize buildschema(mydynamic)");
+        calls[0].QueryCommandText.Should().Be(@"['testIndexName'] | where ingestion_time() > ago(4h) | sample 10 | summarize buildschema(['mydynamic'])");
+    }
+
+    [TestCase("user data", @"['testIndexName'] | summarize buildschema(['user data'])")]
+    [TestCase("http-headers", @"['testIndexName'] | summarize buildschema(['http-headers'])")]
+    [TestCase("owner's data", @"['testIndexName'] | summarize buildschema(['owner\'s data'])")]
+    [TestCase(@"a\b", @"['testIndexName'] | summarize buildschema(['a\\b'])")]
+    [TestCase("a]b", @"['testIndexName'] | summarize buildschema(['a]b'])")]
+    [TestCase("where", @"['testIndexName'] | summarize buildschema(['where'])")]
+    [TestCase("données", @"['testIndexName'] | summarize buildschema(['données'])")]
+    public async Task GetFieldCaps_WithSpecialDynamicColumnName_QuotesColumnInBuildSchema(string columnName, string expectedQuery)
+    {
+        var testData = new List<Dictionary<string, object>>() {
+                Column(columnName, "System.Object"),
+            };
+        using IDataReader testReader = new DataReaderMock(testData);
+        mockQueryExecutor.Setup(exec => exec.ExecuteControlCommandAsync(It.IsNotNull<string>(), It.IsAny<RequestContext>(), string.Empty))
+            .Returns(Task.FromResult(testReader));
+
+        using IDataReader dynamicResultReader = new DataReaderMock(new List<Dictionary<string, object>>() {
+                new Dictionary<string, object>() {
+                    { "result", JToken.Parse("{\"city\": \"string\"}") },
+                },
+            });
+
+        var calls = new List<QueryData>();
+        mockQueryExecutor.Setup(exec => exec.ExecuteQueryAsync(Capture.In(calls), It.IsAny<RequestContext>(), string.Empty))
+            .Returns(Task.FromResult((TimeSpan.Zero, dynamicResultReader)));
+
+        var kusto = new KustoDataAccess(memoryCache, mockQueryExecutor.Object, It.IsAny<RequestContext>(), new Mock<ILogger<KustoDataAccess>>().Object);
+        var response = await kusto.GetFieldCapsAsync("testIndexName");
+
+        calls[0].QueryCommandText.Should().Be(expectedQuery);
+        JToken.FromObject(response)["fields"][$"{columnName}.city"].Should().NotBeNull();
     }
 
     [Test]
@@ -777,6 +810,24 @@ public class KustoDataAccessTests
         itr.MoveNext();
         Assert.AreEqual(itr.Current.Name, "somevalue1");
         Assert.False(itr.MoveNext());
+    }
+
+    [Test]
+    public async Task ResolveIndex_WithQuoteInDefaultDatabase_EscapesFunctionPrefix()
+    {
+        var mockQueryExecutor = new Mock<IQueryExecutor>();
+        mockQueryExecutor.SetupGet(x => x.DefaultDatabaseName).Returns("my\"db");
+        var kusto = new KustoDataAccess(memoryCache, mockQueryExecutor.Object, It.IsAny<RequestContext>(), new Mock<ILogger<KustoDataAccess>>().Object);
+        await kusto.ResolveIndexAsync("testIndex");
+
+        mockQueryExecutor.Verify(exec => exec.ExecuteControlCommandAsync(
+            ".show functions"
+            + " | where Parameters == '()'"
+            + " | distinct Name"
+            + " | search Name: 'testIndex'"
+            + " | project strcat(\"my\\\"db\", \":\", Name)",
+            It.IsAny<RequestContext>(),
+            string.Empty));
     }
 
     [Test]
